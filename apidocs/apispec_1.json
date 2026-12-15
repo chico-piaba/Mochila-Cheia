@@ -1,0 +1,1220 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "title": "Mochila Cheia API",
+        "description": "Documentação das rotas da aplicação web e API JSON do sistema Mochila Cheia (Blueprints Flask).",
+        "version": "1.0.0"
+    },
+    "basePath": "/",
+    "schemes": [
+        "http",
+        "https"
+    ],
+    "securityDefinitions": {
+        "sessionAuth": {
+            "type": "apiKey",
+            "in": "cookie",
+            "name": "session",
+            "description": "Autenticação baseada em sessão Flask (cookie de sessão). Requer login prévio em /auth/login."
+        }
+    },
+    "tags": [
+        {
+            "name": "API JSON",
+            "description": "Endpoints REST/JSON para monitoramento e estatísticas (blueprint: api)"
+        },
+        {
+            "name": "Autenticação",
+            "description": "Login, cadastro, perfil e encerramento de sessão (blueprint: auth)"
+        },
+        {
+            "name": "Home",
+            "description": "Telas iniciais de receptor, doador e splash (blueprint: home)"
+        },
+        {
+            "name": "Itens",
+            "description": "Listagem, detalhes, publicação e edição de itens (blueprint: itens)"
+        },
+        {
+            "name": "Solicitações",
+            "description": "Fluxo de solicitação, aceite e recusa de doações (blueprint: solicitacoes)"
+        },
+        {
+            "name": "Mensagens",
+            "description": "Chat interno entre doador e receptor (blueprint: mensagens)"
+        },
+        {
+            "name": "Moderação",
+            "description": "Fila e revisão de itens pendentes por moderadores (blueprint: moderacao)"
+        },
+        {
+            "name": "Notificações",
+            "description": "Central de alertas do usuário (blueprint: notificacoes)"
+        },
+        {
+            "name": "Pontos de Coleta",
+            "description": "Locais parceiros para entrega e retirada (blueprint: pontos)"
+        }
+    ],
+    "paths": {
+        "/api/saude": {
+            "get": {
+                "tags": [
+                    "API JSON"
+                ],
+                "summary": "Health check da aplicação",
+                "description": "Verifica se o serviço/contêiner está ativo sem acessar o banco de dados.",
+                "produces": [
+                    "application/json"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Serviço operacional",
+                        "schema": {
+                            "$ref": "#/definitions/SaudeResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/resumo": {
+            "get": {
+                "tags": [
+                    "API JSON"
+                ],
+                "summary": "Resumo estatístico do sistema",
+                "description": "Retorna números gerais (doadores, receptores, itens, doações e pontos de coleta) lidos do banco.",
+                "produces": [
+                    "application/json"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Estatísticas gerais retornadas com sucesso",
+                        "schema": {
+                            "$ref": "#/definitions/ResumoResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/": {
+            "get": {
+                "tags": [
+                    "Home"
+                ],
+                "summary": "Página inicial / busca do receptor",
+                "description": "Exibe o resumo estatístico e até 12 itens disponíveis no banco (index.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML inicial renderizada"
+                    }
+                }
+            }
+        },
+        "/doador": {
+            "get": {
+                "tags": [
+                    "Home"
+                ],
+                "summary": "Home do doador (dashboard)",
+                "description": "Renderiza a página inicial da visão de doador (home_doador.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Dashboard HTML do doador"
+                    }
+                }
+            }
+        },
+        "/splash": {
+            "get": {
+                "tags": [
+                    "Home"
+                ],
+                "summary": "Tela de abertura (splash)",
+                "description": "Renderiza a tela estática de abertura do aplicativo (splash.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Tela splash HTML"
+                    }
+                }
+            }
+        },
+        "/auth/login": {
+            "get": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Formulário de login",
+                "description": "Exibe a tela de login (auth/login.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página de login HTML"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Autenticar usuário",
+                "description": "Valida credenciais (e-mail e senha) e inicia a sessão do usuário.",
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "email",
+                        "in": "formData",
+                        "type": "string",
+                        "format": "email",
+                        "required": true,
+                        "description": "E-mail do usuário"
+                    },
+                    {
+                        "name": "senha",
+                        "in": "formData",
+                        "type": "string",
+                        "format": "password",
+                        "required": true,
+                        "description": "Senha do usuário"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Falha na autenticação; re-renderiza login.html com mensagem de erro"
+                    },
+                    "302": {
+                        "description": "Autenticado com sucesso; redireciona para home.index"
+                    }
+                }
+            }
+        },
+        "/auth/cadastro": {
+            "get": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Formulário de cadastro",
+                "description": "Exibe a tela de cadastro de nova conta (auth/cadastro.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página de cadastro HTML"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Criar nova conta de usuário",
+                "description": "Cadastra um novo usuário, verifica duplicidade de e-mail e inicia a sessão automaticamente.",
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "nome",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Nome completo do usuário"
+                    },
+                    {
+                        "name": "email",
+                        "in": "formData",
+                        "type": "string",
+                        "format": "email",
+                        "required": true,
+                        "description": "E-mail único"
+                    },
+                    {
+                        "name": "senha",
+                        "in": "formData",
+                        "type": "string",
+                        "format": "password",
+                        "required": true,
+                        "description": "Senha de acesso"
+                    },
+                    {
+                        "name": "tipo_usuario",
+                        "in": "formData",
+                        "type": "string",
+                        "required": false,
+                        "default": "receptor",
+                        "description": "Perfil do usuário (ex: receptor, doador)"
+                    },
+                    {
+                        "name": "telefone",
+                        "in": "formData",
+                        "type": "string",
+                        "required": false,
+                        "description": "Telefone opcional"
+                    },
+                    {
+                        "name": "endereco",
+                        "in": "formData",
+                        "type": "string",
+                        "required": false,
+                        "description": "Endereço opcional"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Erro de validação ou e-mail já existente; re-renderiza cadastro.html"
+                    },
+                    "302": {
+                        "description": "Conta criada com sucesso; redireciona para home.index"
+                    }
+                }
+            }
+        },
+        "/auth/esqueci": {
+            "get": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Tela de recuperação de senha",
+                "description": "Exibe a tela de recuperação de senha (auth/esqueci_senha.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML de recuperação de senha"
+                    }
+                }
+            }
+        },
+        "/auth/perfil": {
+            "get": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Perfil do usuário logado",
+                "description": "Exibe os dados do usuário autenticado (auth/perfil.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página de perfil HTML"
+                    },
+                    "302": {
+                        "description": "Redireciona para login se não autenticado"
+                    }
+                }
+            }
+        },
+        "/auth/logout": {
+            "get": {
+                "tags": [
+                    "Autenticação"
+                ],
+                "summary": "Encerrar sessão",
+                "description": "Limpa a sessão atual do usuário e redireciona para a tela de login.",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Sessão encerrada; redireciona para auth.login"
+                    }
+                }
+            }
+        },
+        "/itens/": {
+            "get": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Listar itens disponíveis",
+                "description": "Lista até 24 itens disponíveis para doação junto com o resumo estatístico (index.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com listagem de itens"
+                    }
+                }
+            }
+        },
+        "/itens/meus": {
+            "get": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Listar meus itens publicados",
+                "description": "Exibe todos os itens cadastrados pelo doador logado (itens/meus.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com os itens do doador"
+                    },
+                    "302": {
+                        "description": "Redireciona para login se não autenticado"
+                    }
+                }
+            }
+        },
+        "/itens/publicar": {
+            "get": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Formulário de publicação de item",
+                "description": "Exibe o formulário para cadastrar um novo item para doação (itens/publicar.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Formulário HTML de publicação"
+                    },
+                    "302": {
+                        "description": "Redireciona para login se não autenticado"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Publicar novo item",
+                "description": "Cadastra um novo item (status inicial pendente de moderação) com upload opcional de foto.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "titulo",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Título do item"
+                    },
+                    {
+                        "name": "descricao",
+                        "in": "formData",
+                        "type": "string",
+                        "required": false,
+                        "description": "Descrição detalhada do item"
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Nome da categoria ativa"
+                    },
+                    {
+                        "name": "estado",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Estado de conservação conforme mapeamento do formulário"
+                    },
+                    {
+                        "name": "foto",
+                        "in": "formData",
+                        "type": "file",
+                        "required": false,
+                        "description": "Arquivo de imagem do item"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Dados obrigatórios ausentes; re-renderiza itens/publicar.html com erro"
+                    },
+                    "302": {
+                        "description": "Item criado; redireciona para itens.meus"
+                    }
+                }
+            }
+        },
+        "/itens/{id_item}": {
+            "get": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Detalhes do item (visão receptor)",
+                "description": "Exibe os detalhes completos de um item específico (itens/detalhe.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML de detalhes do item"
+                    },
+                    "404": {
+                        "description": "Item não encontrado"
+                    }
+                }
+            }
+        },
+        "/itens/{id_item}/doador": {
+            "get": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Detalhes do item (visão doador)",
+                "description": "Exibe os detalhes de um item na perspectiva do doador (itens/detalhe_doador.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML de detalhes do item para o doador"
+                    },
+                    "404": {
+                        "description": "Item não encontrado"
+                    }
+                }
+            }
+        },
+        "/itens/{id_item}/editar": {
+            "get": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Formulário de edição de item",
+                "description": "Exibe o formulário de edição de um item pertencente ao doador logado (itens/editar.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Formulário HTML de edição"
+                    },
+                    "403": {
+                        "description": "O item não pertence ao usuário logado"
+                    },
+                    "404": {
+                        "description": "Item não encontrado"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Itens"
+                ],
+                "summary": "Atualizar dados e foto do item",
+                "description": "Atualiza título, descrição, categoria, estado de conservação e foto opcional de um item próprio.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item"
+                    },
+                    {
+                        "name": "titulo",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Título do item"
+                    },
+                    {
+                        "name": "descricao",
+                        "in": "formData",
+                        "type": "string",
+                        "required": false,
+                        "description": "Descrição do item"
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Nome da categoria"
+                    },
+                    {
+                        "name": "estado",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Estado de conservação"
+                    },
+                    {
+                        "name": "foto",
+                        "in": "formData",
+                        "type": "file",
+                        "required": false,
+                        "description": "Nova imagem do item"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Atualizado (redireciona para itens.meus) ou erro de validação (redireciona para itens.editar)"
+                    },
+                    "403": {
+                        "description": "O item não pertence ao usuário logado"
+                    }
+                }
+            }
+        },
+        "/solicitacoes/minhas": {
+            "get": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Minhas solicitações (receptor)",
+                "description": "Lista as solicitações realizadas pelo usuário logado (solicitacoes/minhas.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com as solicitações feitas"
+                    }
+                }
+            }
+        },
+        "/solicitacoes/recebidas": {
+            "get": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Solicitações recebidas (doador)",
+                "description": "Lista as solicitações recebidas nos itens publicados pelo usuário logado (solicitacoes/recebidas.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com as solicitações recebidas"
+                    }
+                }
+            }
+        },
+        "/solicitacoes/nova/{id_item}": {
+            "get": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Criar solicitação para um item (via GET)",
+                "description": "Valida regras de negócio (não ser dono, não ter solicitado antes), cria a solicitação e notifica o doador.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item solicitado"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redireciona para solicitacoes.minhas (sucesso/duplicidade) ou itens.detalhe (item próprio)"
+                    },
+                    "404": {
+                        "description": "Item não encontrado"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Criar solicitação para um item (via POST)",
+                "description": "Valida regras de negócio, cria a solicitação para o item informado e gera notificação para o doador.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item solicitado"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redireciona para solicitacoes.minhas ou itens.detalhe"
+                    },
+                    "404": {
+                        "description": "Item não encontrado"
+                    }
+                }
+            }
+        },
+        "/solicitacoes/{id_solicitacao}/aceitar": {
+            "post": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Aceitar solicitação (doador)",
+                "description": "Doador aceita uma solicitação pendente, reserva o item e notifica o receptor.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_solicitacao",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID da solicitação"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Solicitação aceita; redireciona para solicitacoes.recebidas"
+                    },
+                    "403": {
+                        "description": "Usuário logado não é o doador do item"
+                    },
+                    "404": {
+                        "description": "Solicitação não encontrada"
+                    }
+                }
+            }
+        },
+        "/solicitacoes/{id_solicitacao}/recusar": {
+            "post": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Recusar solicitação (doador)",
+                "description": "Doador recusa uma solicitação e notifica o receptor.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_solicitacao",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID da solicitação"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Solicitação recusada; redireciona para solicitacoes.recebidas"
+                    },
+                    "403": {
+                        "description": "Usuário logado não é o doador do item"
+                    },
+                    "404": {
+                        "description": "Solicitação não encontrada"
+                    }
+                }
+            }
+        },
+        "/solicitacoes/confirmar": {
+            "get": {
+                "tags": [
+                    "Solicitações"
+                ],
+                "summary": "Tela de confirmação de solicitação",
+                "description": "Renderiza a tela estática de confirmação de solicitação (solicitacoes/confirmar.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML de confirmação"
+                    }
+                }
+            }
+        },
+        "/mensagens/": {
+            "get": {
+                "tags": [
+                    "Mensagens"
+                ],
+                "summary": "Listar conversas",
+                "description": "Lista todas as conversas ativas do usuário logado (mensagens/conversas.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com a lista de conversas"
+                    }
+                }
+            }
+        },
+        "/mensagens/{id_solicitacao}": {
+            "get": {
+                "tags": [
+                    "Mensagens"
+                ],
+                "summary": "Histórico da conversa",
+                "description": "Marca mensagens como lidas e exibe o histórico do chat entre doador e receptor para a solicitação.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_solicitacao",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID da solicitação vinculada à conversa"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML da conversa"
+                    },
+                    "403": {
+                        "description": "Usuário não participa desta solicitação"
+                    },
+                    "404": {
+                        "description": "Contexto da solicitação não encontrado"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Mensagens"
+                ],
+                "summary": "Enviar mensagem no chat",
+                "description": "Envia uma mensagem de texto para o outro participante da solicitação e gera notificação.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/x-www-form-urlencoded"
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_solicitacao",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID da solicitação vinculada à conversa"
+                    },
+                    {
+                        "name": "conteudo",
+                        "in": "formData",
+                        "type": "string",
+                        "required": true,
+                        "description": "Conteúdo textual da mensagem"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Mensagem enviada; redireciona para mensagens.conversa"
+                    },
+                    "403": {
+                        "description": "Usuário não participa desta solicitação"
+                    },
+                    "404": {
+                        "description": "Contexto da solicitação não encontrado"
+                    }
+                }
+            }
+        },
+        "/moderacao/": {
+            "get": {
+                "tags": [
+                    "Moderação"
+                ],
+                "summary": "Fila de moderação",
+                "description": "Lista itens pendentes de aprovação (moderacao/fila.html). Requer perfil 'moderador'.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML da fila de itens pendentes"
+                    },
+                    "403": {
+                        "description": "Acesso negado (usuário não é moderador)"
+                    }
+                }
+            }
+        },
+        "/moderacao/painel": {
+            "get": {
+                "tags": [
+                    "Moderação"
+                ],
+                "summary": "Painel do moderador",
+                "description": "Renderiza o painel administrativo de moderação com itens pendentes (moderacao/painel.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML do painel do moderador"
+                    },
+                    "403": {
+                        "description": "Acesso negado (usuário não é moderador)"
+                    }
+                }
+            }
+        },
+        "/moderacao/{id_item}/revisar": {
+            "get": {
+                "tags": [
+                    "Moderação"
+                ],
+                "summary": "Revisar item pendente",
+                "description": "Exibe os detalhes de um item pendente para decisão do moderador (moderacao/revisar.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item pendente"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML de revisão do item"
+                    },
+                    "403": {
+                        "description": "Acesso negado (usuário não é moderador)"
+                    },
+                    "404": {
+                        "description": "Item não encontrado"
+                    }
+                }
+            }
+        },
+        "/moderacao/{id_item}/aprovar": {
+            "post": {
+                "tags": [
+                    "Moderação"
+                ],
+                "summary": "Aprovar item",
+                "description": "Aprova o item pendente, publica no catálogo e notifica o doador.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Item aprovado; redireciona para moderacao.fila"
+                    },
+                    "403": {
+                        "description": "Acesso negado (usuário não é moderador)"
+                    }
+                }
+            }
+        },
+        "/moderacao/{id_item}/recusar": {
+            "post": {
+                "tags": [
+                    "Moderação"
+                ],
+                "summary": "Recusar item",
+                "description": "Recusa a publicação do item no catálogo.",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do item"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Item recusado; redireciona para moderacao.fila"
+                    },
+                    "403": {
+                        "description": "Acesso negado (usuário não é moderador)"
+                    }
+                }
+            }
+        },
+        "/notificacoes/": {
+            "get": {
+                "tags": [
+                    "Notificações"
+                ],
+                "summary": "Listar notificações",
+                "description": "Lista as notificações do usuário logado e marca todas como lidas ao visualizar (notificacoes/listar.html).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com as notificações do usuário"
+                    }
+                }
+            }
+        },
+        "/pontos/": {
+            "get": {
+                "tags": [
+                    "Pontos de Coleta"
+                ],
+                "summary": "Listar pontos de coleta",
+                "description": "Lista os pontos de coleta ativos parceiros para entrega e retirada (pontos/listar.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML com a lista de pontos de coleta"
+                    }
+                }
+            }
+        },
+        "/pontos/{id_ponto}": {
+            "get": {
+                "tags": [
+                    "Pontos de Coleta"
+                ],
+                "summary": "Detalhes de um ponto de coleta",
+                "description": "Exibe informações detalhadas de um ponto de coleta específico (pontos/detalhe.html).",
+                "produces": [
+                    "text/html"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_ponto",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "ID do ponto de coleta"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Página HTML de detalhes do ponto de coleta"
+                    },
+                    "404": {
+                        "description": "Ponto de coleta não encontrado"
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "SaudeResponse": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "example": "ok"
+                },
+                "servico": {
+                    "type": "string",
+                    "example": "mochila-cheia"
+                }
+            },
+            "required": [
+                "status",
+                "servico"
+            ]
+        },
+        "ResumoResponse": {
+            "type": "object",
+            "description": "Estatísticas agregadas do sistema retornadas por EstatisticasRepository().resumo()",
+            "properties": {
+                "doadores": {
+                    "type": "integer",
+                    "example": 15
+                },
+                "receptores": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "itens": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "doacoes": {
+                    "type": "integer",
+                    "example": 18
+                },
+                "pontos": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        }
+    }
+}

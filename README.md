@@ -19,6 +19,8 @@ O **Mochila Cheia** é uma plataforma digital (aplicativo web) que visa conectar
 - [Estrutura do Projeto](#-estrutura-do-projeto)
 - [Como Executar](#-como-executar)
 - [Integração Contínua (CI/CD)](#-integração-contínua-cicd)
+- [Arquitetura, Documentação e Cobertura da API](#-arquitetura-documentação-e-cobertura-da-api)
+- [Possíveis Usos da Nossa API](#-possíveis-usos-da-nossa-api)
 - [Demonstração do MVP](#-demonstração-do-mvp)
 - [Processo de Desenvolvimento](#-processo-de-desenvolvimento)
 - [Como Utilizar a Aplicação](#-componente-extensionista-como-utilizar-a-aplicação)
@@ -28,6 +30,7 @@ O **Mochila Cheia** é uma plataforma digital (aplicativo web) que visa conectar
 - [Possíveis Usos da Nossa Solução](#-componente-extensionista-possíveis-usos-da-nossa-solução)
 - [O que é Projeto Físico de Banco de Dados](#-componente-extensionista-o-que-é-projeto-físico-de-banco-de-dados)
 - [Como Prototipar um Wireframe](#-componente-extensionista-como-prototipar-um-wireframe)
+- [O que é Arquitetura de Software](#-componente-extensionista-o-que-é-arquitetura-de-software)
 - [Equipe](#-equipe)
 - [Licença](#-licença)
 
@@ -52,9 +55,12 @@ Uma plataforma que conecta:
 - **Pontos de Coleta**: Locais parceiros que facilitam a logística
 
 ---
+
 ## 🌟 Importância da Experiência do Usuário (UX)
 
 Um bom design de interface vai muito além da estética; ele tem o poder de democratizar o acesso à tecnologia e impactar positivamente a vida das pessoas como um todo. No mundo real, sistemas com uma UX bem planejada reduzem a carga cognitiva do usuário (redução de stress mental), evitam frustrações e tornam a realização de tarefas complexas algo intuitivo e acessível para todos, independentemente do seu nível de letramento digital (seja iniciante ou avançado). No contexto do **Mochila Cheia**, uma UX acolhedora e acessível é fundamental para garantir que famílias em situação de vulnerabilidade consigam solicitar materiais sem barreiras tecnológicas, enquanto incentiva doadores a concluírem o processo de doação de forma rápida e segura. Um sistema que busca a todo modo não parecer algo complicado.
+
+---
 
 ## 📌 Contextualização do Projeto
 
@@ -76,6 +82,7 @@ O protótipo de alta fidelidade pode ser acessado e navegado diretamente atravé
 * **Quais decisões foram tomadas ao longo do desenvolvimento?**
 Durante o design, priorizamos a acessibilidade (contraste 4.5:1 da WCAG 2.1) e a usabilidade (aplicando as Heurísticas de Nielsen). Optamos por uma navegação via *bottom tab* para facilitar o uso em dispositivos móveis, criamos *badges* de status para dar visibilidade clara sobre a situação das doações e focamos em formulários com validação imediata para prevenir erros do usuário.
 
+---
 
 ## ✨ Funcionalidades Principais (MVP)
 
@@ -97,6 +104,7 @@ Durante o design, priorizamos a acessibilidade (contraste 4.5:1 da WCAG 2.1) e a
 |------------|-----|--------------------|
 | **Python 3.10+** | Linguagem principal | Sintaxe clara, ideal para a equipe evoluir junta e para o contexto acadêmico |
 | **Flask 3** | Framework web (rotas, sessões, templates) | Leve e explícito: cada camada do MVC fica visível, sem "mágica" de frameworks maiores |
+| **Flasgger / Swagger** | Documentação interativa da API (`/apidocs`) | Gera interface visual OpenAPI a partir da especificação `apispec_1.json` para testar endpoints |
 | **Jinja2** | Motor de templates das telas | Integrado ao Flask, permite reutilizar layout base e componentes entre as páginas |
 | **Tailwind CSS** | Estilização da interface | Agilizou a tradução dos protótipos do Figma para telas responsivas mobile-first |
 | **SQLite** | Banco de dados do MVP | Zero configuração: o banco é criado por script e roda em qualquer máquina |
@@ -110,6 +118,7 @@ Durante o design, priorizamos a acessibilidade (contraste 4.5:1 da WCAG 2.1) e a
 
 ```
 Flask>=3.0.0
+flasgger>=0.9.7
 dataclasses-json>=0.6.0
 python-dateutil>=2.8.2
 bcrypt>=4.0.0
@@ -134,11 +143,13 @@ mochila-cheia/
 │   │   ├── ponto_coleta.py   # Classe PontoDeColeta
 │   │   ├── categoria.py      # Classe Categoria
 │   │   └── mensagem.py       # Classe Mensagem
+│   ├── web/                  # Camada web (Blueprints, Repositórios, Templates)
 │   └── main.py               # Demonstração do sistema
 ├── database/
 │   ├── schema.sql            # DDL - Projeto Físico
 │   └── seed.sql              # Dados de exemplo
 ├── docs/
+│   ├── apispec_1.json        # Especificação OpenAPI / Swagger 2.0
 │   ├── EP1_Relatorio.md      # Relatório EP1 (POO)
 │   ├── EP2_Relatorio.md      # Relatório EP2 (Banco)
 │   ├── EP3_Relatorio.md      # Relatório EP3 (IHC)
@@ -189,8 +200,7 @@ flask --app run init-db
 flask --app run run --debug
 ```
 
-Acesse **http://127.0.0.1:5000** no navegador (recomendamos o modo
-responsivo/celular do DevTools — o design é mobile-first).
+Acesse **http://127.0.0.1:5000** no navegador (recomendamos o modo responsivo/celular do DevTools — o design é mobile-first) ou **http://127.0.0.1:5000/apidocs** para explorar a documentação interativa da API via Swagger UI.
 
 ### 6. Acesse com os usuários de exemplo
 
@@ -252,6 +262,95 @@ curl http://localhost:5000/api/saude     # {"servico":"mochila-cheia","status":"
 Na primeira subida o contêiner cria o banco a partir de `schema.sql` +
 `seed.sql` (`docker/entrypoint.sh`); para manter os dados entre execuções,
 monte um volume em `/app/data`.
+
+---
+
+## 🔌 Arquitetura, Documentação e Cobertura da API
+
+Para além da interface web mobile-first, o **Mochila Cheia** expõe uma camada de rotas e endpoints documentada via especificação OpenAPI/Swagger (`apispec_1.json`), dividida entre endpoints JSON (`blueprint: api`) e rotas de fluxo de domínio (`auth`, `itens`, `solicitacoes`, `mensagens`, `moderacao`, `notificacoes` e `pontos`).
+
+### Documentação Interativa (Swagger UI)
+
+Com a aplicação em execução, toda a especificação OpenAPI pode ser visualizada e testada diretamente no navegador através da rota **`/apidocs`**:
+
+* **URL local:** `http://127.0.0.1:5000/apidocs`
+* **Arquivo de especificação:** `apispec_1.json` (padrão Swagger 2.0 / Flasgger)
+
+> 📸 **Captura de Tela da Documentação Swagger (`/apidocs`):**
+>
+> ![Documentação Swagger UI - /apidocs](docs/evidencias/swagger-apidocs.png)
+> *(Espaço reservado: salve a captura de tela da rota `/apidocs` em `docs/evidencias/swagger-apidocs.png` para exibi-la aqui).*
+
+### 1. Funcionamento e Cobertura das Rotas Principais
+
+A aplicação organiza seus endpoints em dois grupos complementares:
+
+| Grupo / Blueprint | Rotas Principais | Retorno | Papel no Sistema |
+| :--- | :--- | :--- | :--- |
+| **Monitoramento & Dados (`api`)** | `GET /api/saude`<br>`GET /api/resumo` | `application/json` | Health check para contêineres/CI-CD e métricas agregadas do banco (doadores, receptores, itens, doações e pontos). |
+| **Autenticação (`auth`)** | `POST /auth/login`<br>`POST /auth/cadastro`<br>`GET /auth/perfil` | `text/html` (Sessão) | Gestão de identidade, hash de senha com `bcrypt` e controle de sessão via cookie. |
+| **Catálogo de Itens (`itens`)** | `GET /itens/`<br>`POST /itens/publicar`<br>`POST /itens/{id}/editar` | `text/html` | Listagem pública da vitrine, submissão com upload de imagem (`multipart/form-data`) e atualização pelo doador. |
+| **Fluxo de Doação (`solicitacoes`)** | `POST /solicitacoes/nova/{id}`<br>`POST /solicitacoes/{id}/aceitar`<br>`POST /solicitacoes/{id}/recusar` | `text/html` | Orquestração do ciclo de pedido, validação de duplicidade/propriedade, reserva de item e disparo de notificações. |
+| **Comunicação & Logística** | `GET/POST /mensagens/{id}`<br>`GET /notificacoes/`<br>`GET /pontos/` | `text/html` | Chat interno ancorado à solicitação, central de alertas e consulta de pontos de coleta ativos. |
+| **Moderação (`moderacao`)** | `GET /moderacao/`<br>`POST /moderacao/{id}/aprovar`<br>`POST /moderacao/{id}/recusar` | `text/html` | Curadoria obrigatória antes que qualquer item publicado fique visível na vitrine. |
+
+### 2. Clareza, Organização e Completude da Documentação
+
+A especificação **`apispec_1.json`** (carregada na rota `/apidocs`) centraliza o contrato de todas as **32 operações** do sistema:
+* **Agrupamento por Tags:** As rotas são segmentadas por domínio funcional (`API JSON`, `Autenticação`, `Itens`, `Solicitações`, `Mensagens`, `Moderação`, `Notificações` e `Pontos de Coleta`), facilitando a navegação na interface do Swagger UI.
+* **Contratos Tipados:** Os endpoints JSON possuem schemas explícitos (`SaudeResponse` e `ResumoResponse`), enquanto as rotas web especificam parâmetros de rota (`path`), campos de formulário (`formData`), tipos de mídia (`application/x-www-form-urlencoded` e `multipart/form-data`) e códigos de resposta (`200`, `302`, `403`, `404`).
+* **Segurança Documentada:** Rotas protegidas por `@login_obrigatorio` ou restritas ao perfil `moderador` estão explicitamente marcadas com o esquema `sessionAuth`.
+
+### 3. Uso Adequado dos Métodos HTTP (`GET`, `POST`, `PUT`, `DELETE`)
+
+Como o MVP atual foi construído com renderização no servidor (**Flask + Jinja2**) e formulários HTML nativos (que suportam apenas `GET` e `POST` sem JavaScript assíncrono), a semântica HTTP segue o padrão web tradicional com oportunidades mapeadas de evolução RESTful:
+
+* **`GET` (Leitura e Consultas):** Utilizado de forma idempotente para health check (`/api/saude`), métricas (`/api/resumo`), listagens (`/itens/`, `/pontos/`), perfis e histórico de chat. *(Nota técnica: a rota `/solicitacoes/nova/{id_item}` aceita `GET` e `POST` para facilitar links diretos no MVP, mas em uma revisão estritamente REST deve restringir-se apenas a `POST`).*
+* **`POST` (Criação e Transições de Estado):** Utilizado para autenticar (`/auth/login`), cadastrar usuários e itens (`/auth/cadastro`, `/itens/publicar`), enviar mensagens e executar ações de estado (`/aprovar`, `/recusar`, `/aceitar`).
+* **`PUT` / `PATCH` e `DELETE` (Evolução para API RESTful v2):** Atualmente, edições (`/itens/{id}/editar`) e recusas/cancelamentos (`/recusar`) são processados via `POST`. Caso a camada JSON seja expandida para clientes SPA (React/Vue) ou aplicativos móveis nativos, as operações de atualização de item migrarão para `PUT /api/itens/{id}` e as exclusões/cancelamentos de solicitações para `DELETE /api/solicitacoes/{id}`.
+
+### 4. Exemplos Práticos e Contexto de Uso da API
+
+A camada JSON (`/api/*`) foi projetada inicialmente para garantir observabilidade na esteira de **CI/CD** (testes automatizados de fumaça após o build do contêiner Docker) e alimentar indicadores em tempo real sem acoplamento ao HTML.
+
+**Exemplo 1 — Verificação de disponibilidade (Health Check):**
+```bash
+curl -X GET http://localhost:5000/api/saude
+```
+*Resposta (`200 OK`):*
+```json
+{
+  "servico": "mochila-cheia",
+  "status": "ok"
+}
+```
+
+**Exemplo 2 — Consulta de indicadores gerais do sistema:**
+```bash
+curl -X GET http://localhost:5000/api/resumo
+```
+*Resposta (`200 OK`):*
+```json
+{
+  "doadores": 15,
+  "receptores": 30,
+  "itens": 42,
+  "doacoes": 18,
+  "pontos": 5
+}
+```
+
+---
+
+## 💡 Possíveis Usos da Nossa API
+
+Além de sustentar o funcionamento interno do **Mochila Cheia**, a abertura e expansão dos endpoints da nossa API permitem conectar o projeto diretamente a problemas reais de pessoas, instituições e negócios locais:
+
+* **Painéis de Transparência para Secretarias de Educação e Prefeituras:** Gestores públicos podem consumir o endpoint `/api/resumo` (e futuras rotas agregadas por bairro ou categoria) para exibir em portais municipais, em tempo real, quantos estudantes foram atendidos e quais materiais escolares estão em maior falta antes do início do ano letivo.
+* **Integração com Papelarias e Comércios Locais (Pontos de Coleta):** Pequenas papelarias ou livrarias parceiras podem integrar seus sistemas de frente de caixa (PDV) ou sites institucionais à API para consultar demandas ativas e registrar o recebimento/retirada de doações no balcão, atraindo fluxo de clientes e fortalecendo ações de responsabilidade social.
+* **Automação de Campanhas em ONGs e Associações de Bairro:** Organizações comunitárias que já possuem sites próprios ou bots no WhatsApp/Telegram podem consultar a API de itens disponíveis para divulgar automaticamente listas atualizadas de materiais às famílias cadastradas, sem precisar operar duas plataformas manualmente.
+* **Aplicativos Móveis Nativos e Acessibilidade Assistiva:** Desenvolvedores externos ou projetos de extensão podem usar os endpoints REST da API para criar interfaces alternativas — como um aplicativo Android leve offline-first ou um assistente por voz — voltadas a famílias com acesso limitado à internet ou baixa familiaridade com navegadores web.
+* **Monitoramento de Metas ESG para Empresas Doadoras:** Empresas que doam excedentes de estoque ou patrocinam kits escolares podem conectar suas ferramentas de BI (*Business Intelligence*) aos endpoints estatísticos da API para auditar o impacto social gerado e compor relatórios anuais de sustentabilidade.
 
 ---
 
@@ -532,6 +631,7 @@ Assim, se o doador mudar de nome, atualizamos em um único lugar!
 > **Dica para estudantes**: Pratique criando pequenos bancos de dados para seus projetos pessoais. Comece simples e vá adicionando complexidade conforme aprende.
 
 ---
+
 ## 🎨 [Componente Extensionista] Como Prototipar um Wireframe?
 
 Se você está começando a programar ou criar sistemas agora, pode ficar ansioso para já sair escolhendo cores, fontes e botões bonitos. Mas, antes de decorar a casa, precisamos levantar as paredes. É exatamente para isso que serve um **Wireframe**.
@@ -555,9 +655,10 @@ O que é mais importante na sua tela? Esse elemento deve ser maior ou estar no t
 **5. Teste o Fluxo**
 O wireframe não é apenas uma tela isolada. Desenhe as telas seguintes e ligue-as com setas. "Se o usuário clicar aqui, ele vai para esta tela". Isso ajuda a encontrar becos sem saída ou etapas confusas antes mesmo de escrever a primeira linha de código.
 
-
 **Por que isso importa?**
 Fazer wireframes economiza tempo e dinheiro. É muito mais rápido (e barato) apagar um quadrado no Figma ou no papel do que ter que reescrever horas de código porque o botão ficou no lugar errado e o usuário não conseguiu usar o sistema. 
+
+---
 
 ## 🏗️ [Componente Extensionista] O que é Arquitetura de Software?
 
@@ -571,6 +672,7 @@ No caso do nosso projeto, o **Mochila Cheia**, optamos por uma arquitetura divid
 3. **Manutenção:** Se amanhã precisarmos trocar o layout do site inteiro, mexemos apenas na camada visual, sem afetar o "motor" do sistema.
 
 Em resumo, uma boa arquitetura garante que o sistema não apenas funcione no primeiro dia, mas que consiga crescer e receber novas funcionalidades de forma organizada, segura e sustentável no longo prazo.
+
 ---
 
 ## 👥 Equipe
@@ -587,6 +689,8 @@ Em resumo, uma boa arquitetura garante que o sistema não apenas funcione no pri
 ### Nota sobre a Evolução da Equipe
 
 Para a fase atual de desenvolvimento (Projeto Integrado III), a equipe foi reestruturada e expandida para 6 membros. Com a integração de novos colegas, o time conseguiu dividir as frentes de trabalho de forma mais eficiente, separando as demandas entre Arquitetura/Backend e IHC/UX. Essa nova formação trouxe mais fôlego para o projeto, garantindo a entrega do protótipo de alta fidelidade e da documentação com maior qualidade.
+
+---
 
 ## 📄 Licença
 
