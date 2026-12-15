@@ -223,7 +223,7 @@ cd src && python main.py
 ### (Opcional) Rodar os testes
 
 ```bash
-python -m pytest tests --ignore=tests/e2e   # 18 testes unitários
+python -m pytest tests --ignore=tests/e2e   # testes unitários + API (51)
 python tests/e2e/teste_playwright.py        # e2e (requer app rodando na porta 5001)
 ```
 
@@ -267,77 +267,175 @@ monte um volume em `/app/data`.
 
 ## 🔌 Arquitetura, Documentação e Cobertura da API
 
-Para além da interface web mobile-first, o **Mochila Cheia** expõe uma camada de rotas e endpoints documentada via especificação OpenAPI/Swagger (`apispec_1.json`), dividida entre endpoints JSON (`blueprint: api`) e rotas de fluxo de domínio (`auth`, `itens`, `solicitacoes`, `mensagens`, `moderacao`, `notificacoes` e `pontos`).
+Além da interface web mobile-first, o **Mochila Cheia** tem uma **API RESTful em JSON**, em um blueprint próprio (`src/web/blueprints/api.py`, prefixo `/api`). Ela reaproveita a mesma arquitetura em camadas do site: a rota valida a requisição, o repositório (`ItemRepository`, `CategoriaRepository`, `UsuarioRepository`) fala com o SQLite, e as regras de negócio continuam valendo: **item publicado pela API também passa pela moderação** antes de aparecer no catálogo.
 
 ### Documentação Interativa (Swagger UI)
 
-Com a aplicação em execução, toda a especificação OpenAPI pode ser visualizada e testada diretamente no navegador através da rota **`/apidocs`**:
+Com a aplicação em execução, a especificação OpenAPI completa pode ser lida **e testada** no navegador pela rota **`/apidocs`**:
 
 * **URL local:** `http://127.0.0.1:5000/apidocs`
-* **Arquivo de especificação:** `apispec_1.json` (padrão Swagger 2.0 / Flasgger)
+* **Arquivo de especificação:** [`docs/api/apispec_1.json`](docs/api/apispec_1.json) (Swagger 2.0, servido pelo Flasgger também em `/apispec_1.json`)
+* **Como testar rotas protegidas pelo Swagger:** abra `POST /api/sessao` → *Try it out* → envie o usuário de exemplo. O navegador guarda o cookie de sessão e as chamadas seguintes (`POST`, `PUT`, `DELETE` em `/api/itens`) já saem autenticadas.
 
 > 📸 **Captura de Tela da Documentação Swagger (`/apidocs`):**
 >
 > ![Documentação Swagger UI - /apidocs](docs/evidencias/swagger-apidocs.png)
 
-### 1. Funcionamento e Cobertura das Rotas Principais
+### 1. Rotas da API RESTful
 
-A aplicação organiza seus endpoints em dois grupos complementares:
+| Método | Rota | Autenticação | O que faz | Respostas |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/saude` | — | Health check usado pelo Docker e pela esteira de CI/CD | `200` |
+| `GET` | `/api/resumo` | — | Indicadores gerais da plataforma (doadores, receptores, itens, doações, pontos) | `200` |
+| `POST` | `/api/sessao` | — | Login por JSON; devolve o usuário e o cookie de sessão | `200`, `400`, `401` |
+| `DELETE` | `/api/sessao` | — | Logout (idempotente) | `204` |
+| `GET` | `/api/categorias` | — | Categorias aceitas ao publicar um item | `200` |
+| `GET` | `/api/itens` | — | Lista os itens do catálogo. Filtros: `?status=disponivel\|reservado\|doado` e `?categoria=Livros` | `200`, `400` |
+| `GET` | `/api/itens/{id}` | — | Detalhe de um item | `200`, `404` |
+| `POST` | `/api/itens` | sessão | Publica um item (nasce `pendente_moderacao`) | `201` + `Location`, `400`, `401`, `422` |
+| `PUT` | `/api/itens/{id}` | sessão (dono) | Substitui título, descrição, categoria e estado do item | `200`, `401`, `403`, `404`, `409`, `422` |
+| `DELETE` | `/api/itens/{id}` | sessão (dono ou moderador) | Remove o item | `204`, `401`, `403`, `404`, `409` |
 
-| Grupo / Blueprint | Rotas Principais | Retorno | Papel no Sistema |
-| :--- | :--- | :--- | :--- |
-| **Monitoramento & Dados (`api`)** | `GET /api/saude`<br>`GET /api/resumo` | `application/json` | Health check para contêineres/CI-CD e métricas agregadas do banco (doadores, receptores, itens, doações e pontos). |
-| **Autenticação (`auth`)** | `POST /auth/login`<br>`POST /auth/cadastro`<br>`GET /auth/perfil` | `text/html` (Sessão) | Gestão de identidade, hash de senha com `bcrypt` e controle de sessão via cookie. |
-| **Catálogo de Itens (`itens`)** | `GET /itens/`<br>`POST /itens/publicar`<br>`POST /itens/{id}/editar` | `text/html` | Listagem pública da vitrine, submissão com upload de imagem (`multipart/form-data`) e atualização pelo doador. |
-| **Fluxo de Doação (`solicitacoes`)** | `POST /solicitacoes/nova/{id}`<br>`POST /solicitacoes/{id}/aceitar`<br>`POST /solicitacoes/{id}/recusar` | `text/html` | Orquestração do ciclo de pedido, validação de duplicidade/propriedade, reserva de item e disparo de notificações. |
-| **Comunicação & Logística** | `GET/POST /mensagens/{id}`<br>`GET /notificacoes/`<br>`GET /pontos/` | `text/html` | Chat interno ancorado à solicitação, central de alertas e consulta de pontos de coleta ativos. |
-| **Moderação (`moderacao`)** | `GET /moderacao/`<br>`POST /moderacao/{id}/aprovar`<br>`POST /moderacao/{id}/recusar` | `text/html` | Curadoria obrigatória antes que qualquer item publicado fique visível na vitrine. |
+As demais rotas do sistema (telas HTML de autenticação, itens, solicitações, mensagens, moderação, notificações e pontos de coleta) também estão descritas no mesmo Swagger, em tags separadas. São **46 operações em 36 caminhos**.
 
-### 2. Clareza, Organização e Completude da Documentação
+### 2. Uso dos Métodos HTTP e dos Códigos de Status
 
-A especificação **`apispec_1.json`** (carregada na rota `/apidocs`) centraliza o contrato de todas as **32 operações** do sistema:
-* **Agrupamento por Tags:** As rotas são segmentadas por domínio funcional (`API JSON`, `Autenticação`, `Itens`, `Solicitações`, `Mensagens`, `Moderação`, `Notificações` e `Pontos de Coleta`), facilitando a navegação na interface do Swagger UI.
-* **Contratos Tipados:** Os endpoints JSON possuem schemas explícitos (`SaudeResponse` e `ResumoResponse`), enquanto as rotas web especificam parâmetros de rota (`path`), campos de formulário (`formData`), tipos de mídia (`application/x-www-form-urlencoded` e `multipart/form-data`) e códigos de resposta (`200`, `302`, `403`, `404`).
-* **Segurança Documentada:** Rotas protegidas por `@login_obrigatorio` ou restritas ao perfil `moderador` estão explicitamente marcadas com o esquema `sessionAuth`.
+Cada método foi escolhido pela semântica que o HTTP define para ele:
 
-### 3. Uso Adequado dos Métodos HTTP (`GET`, `POST`, `PUT`, `DELETE`)
+* **`GET`**: só leitura, seguro e idempotente. Pode ser repetido e guardado em cache sem efeito colateral (`/api/itens`, `/api/itens/{id}`, `/api/categorias`, `/api/resumo`).
+* **`POST`**: cria um recurso novo, cujo id é o servidor que decide. Por isso responde **`201 Created`** com o cabeçalho **`Location: /api/itens/{id}`** apontando para o recurso criado. `POST /api/sessao` cria uma sessão.
+* **`PUT`**: **substitui** a representação do item. O cliente envia todos os campos editáveis (não é atualização parcial) e enviar o mesmo corpo duas vezes dá o mesmo resultado (idempotente).
+* **`DELETE`**: remove o recurso e responde **`204 No Content`**. `DELETE /api/sessao` também é idempotente: encerrar uma sessão que já não existe continua respondendo `204`.
 
-Como o MVP atual foi construído com renderização no servidor (**Flask + Jinja2**) e formulários HTML nativos (que suportam apenas `GET` e `POST` sem JavaScript assíncrono), a semântica HTTP segue o padrão web tradicional com oportunidades mapeadas de evolução RESTful:
+E os erros também falam HTTP. Todos vêm em JSON no formato `{"erro": "mensagem"}`:
 
-* **`GET` (Leitura e Consultas):** Utilizado de forma idempotente para health check (`/api/saude`), métricas (`/api/resumo`), listagens (`/itens/`, `/pontos/`), perfis e histórico de chat. *(Nota técnica: a rota `/solicitacoes/nova/{id_item}` aceita `GET` e `POST` para facilitar links diretos no MVP, mas em uma revisão estritamente REST deve restringir-se apenas a `POST`).*
-* **`POST` (Criação e Transições de Estado):** Utilizado para autenticar (`/auth/login`), cadastrar usuários e itens (`/auth/cadastro`, `/itens/publicar`), enviar mensagens e executar ações de estado (`/aprovar`, `/recusar`, `/aceitar`).
-* **`PUT` / `PATCH` e `DELETE` (Evolução para API RESTful v2):** Atualmente, edições (`/itens/{id}/editar`) e recusas/cancelamentos (`/recusar`) são processados via `POST`. Caso a camada JSON seja expandida para clientes SPA (React/Vue) ou aplicativos móveis nativos, as operações de atualização de item migrarão para `PUT /api/itens/{id}` e as exclusões/cancelamentos de solicitações para `DELETE /api/solicitacoes/{id}`.
+| Status | Quando acontece |
+| :--- | :--- |
+| `400 Bad Request` | corpo ausente ou que não é JSON; filtro de status inválido |
+| `401 Unauthorized` | rota protegida sem sessão; senha errada no login |
+| `403 Forbidden` | usuário logado, mas não é o dono do item (nem moderador, no caso do `DELETE`) |
+| `404 Not Found` | item inexistente, **ou ainda não aprovado pela moderação** para quem não é o dono nem moderador |
+| `405 Method Not Allowed` | método não suportado na rota (ex.: `PATCH`). Traz o cabeçalho `Allow` com os métodos válidos |
+| `409 Conflict` | tentar editar ou excluir um item **reservado ou doado**: já existe uma doação em andamento ligada a ele |
+| `422 Unprocessable Entity` | JSON bem formado mas inválido: título com menos de 3 caracteres, categoria inexistente, estado de conservação fora da lista |
 
-### 4. Exemplos Práticos e Contexto de Uso da API
+**Decisões de projeto, e por quê:**
+* **Autenticação por cookie de sessão** (`POST /api/sessao`) e não por token: o site já usava a sessão Flask, e reaproveitá-la garante que a mesma regra de acesso valha nas telas e na API. Um token JWT fica como evolução para clientes móveis.
+* **Itens pendentes respondem `404`, e não `403`, para estranhos**: devolver `403` confirmaria que o item existe. O dono e os moderadores enxergam normalmente (é assim que a fila de moderação funciona).
+* **`409` em itens reservados/doados**: o schema apaga em cascata as solicitações de um item excluído. Bloquear a exclusão nesse caso preserva o histórico da doação.
+* **`categoria` por nome exato**: as telas aceitam correspondência aproximada e caem em "Outros", mas numa API isso esconderia erros do cliente. Por isso ela responde `422` e aponta para `GET /api/categorias`.
 
-A camada JSON (`/api/*`) foi projetada inicialmente para garantir observabilidade na esteira de **CI/CD** (testes automatizados de fumaça após o build do contêiner Docker) e alimentar indicadores em tempo real sem acoplamento ao HTML.
+### 3. Como Testar a API
 
-**Exemplo 1 — Verificação de disponibilidade (Health Check):**
+**Testes automatizados.** A suíte sobe a aplicação contra um banco temporário e exercita o ciclo `POST → GET → PUT → DELETE` e cada código de erro da tabela acima (classes `TestApi*` em [`tests/test_web.py`](tests/test_web.py)):
+
 ```bash
-curl -X GET http://localhost:5000/api/saude
+python -m pytest tests --ignore=tests/e2e -v
+```
+
+A esteira de CI roda esses mesmos testes a cada push, antes de construir a imagem Docker.
+
+**Manualmente, com `curl`.** Com a aplicação rodando (ver [Como Executar](#-como-executar)), em outro terminal. O arquivo `cookies.txt` guarda a sessão entre um comando e outro:
+
+**Exemplo 1: listar os itens disponíveis de uma categoria**
+```bash
+curl "http://127.0.0.1:5000/api/itens?categoria=Mochilas"
 ```
 *Resposta (`200 OK`):*
 ```json
-{
-  "servico": "mochila-cheia",
-  "status": "ok"
-}
+[
+  {
+    "categoria": "Mochilas",
+    "descricao": "Mochila em ótimo estado, pouco usada. Ideal para ensino fundamental. Tem compartimentos para garrafa e estojo.",
+    "doador": { "id": 1, "nome": "Maria Silva Santos" },
+    "estado_conservacao": "pouco_usado",
+    "estado_rotulo": "Seminovo",
+    "foto_url": "/static/img/seed/mochila_azul.svg",
+    "id": 1,
+    "localizacao": "Fortaleza, CE - Aldeota",
+    "status": "disponivel",
+    "titulo": "Mochila Escolar Azul"
+  }
+]
 ```
 
-**Exemplo 2 — Consulta de indicadores gerais do sistema:**
+**Exemplo 2: entrar como a doadora de exemplo**
 ```bash
-curl -X GET http://localhost:5000/api/resumo
+curl -c cookies.txt -X POST http://127.0.0.1:5000/api/sessao \
+  -H "Content-Type: application/json" \
+  -d '{"email": "maria.silva@email.com", "senha": "senha123"}'
 ```
 *Resposta (`200 OK`):*
 ```json
+{ "id": 1, "nome": "Maria Silva Santos", "tipo": "doador" }
+```
+
+**Exemplo 3: publicar um item**
+```bash
+curl -i -b cookies.txt -X POST http://127.0.0.1:5000/api/itens \
+  -H "Content-Type: application/json" \
+  -d '{"titulo": "Estojo Duplo Vermelho", "descricao": "Estojo com dois zíperes, sem rasgos.", "categoria": "Estojos", "estado_conservacao": "pouco_usado"}'
+```
+*Resposta (`201 Created`, com `Location: /api/itens/9`):*
+```json
 {
-  "doadores": 15,
-  "receptores": 30,
-  "itens": 42,
-  "doacoes": 18,
-  "pontos": 5
+  "categoria": "Estojos",
+  "descricao": "Estojo com dois zíperes, sem rasgos.",
+  "doador": { "id": 1, "nome": "Maria Silva Santos" },
+  "estado_conservacao": "pouco_usado",
+  "estado_rotulo": "Seminovo",
+  "foto_url": null,
+  "id": 9,
+  "localizacao": null,
+  "status": "pendente_moderacao",
+  "titulo": "Estojo Duplo Vermelho"
 }
 ```
+
+**Exemplo 4: atualizar o item (`PUT` envia todos os campos)**
+```bash
+curl -b cookies.txt -X PUT http://127.0.0.1:5000/api/itens/9 \
+  -H "Content-Type: application/json" \
+  -d '{"titulo": "Estojo Duplo Azul", "descricao": "Estojo com dois zíperes, sem rasgos.", "categoria": "Estojos", "estado_conservacao": "usado"}'
+```
+*Resposta (`200 OK`):* o item com `"titulo": "Estojo Duplo Azul"` e `"estado_conservacao": "usado"`.
+
+**Exemplo 5: dado inválido**
+```bash
+curl -b cookies.txt -X PUT http://127.0.0.1:5000/api/itens/9 \
+  -H "Content-Type: application/json" \
+  -d '{"titulo": "Estojo", "categoria": "Naves", "estado_conservacao": "usado"}'
+```
+*Resposta (`422 Unprocessable Entity`):*
+```json
+{ "erro": "Categoria inexistente. Consulte GET /api/categorias." }
+```
+
+**Exemplo 6: excluir o item e encerrar a sessão**
+```bash
+curl -i -b cookies.txt -X DELETE http://127.0.0.1:5000/api/itens/9   # 204 No Content
+curl -b cookies.txt http://127.0.0.1:5000/api/itens/9                # 404 {"erro": "Item não encontrado."}
+curl -i -b cookies.txt -X DELETE http://127.0.0.1:5000/api/sessao    # 204 No Content
+```
+
+**Exemplo 7: indicadores e health check**
+```bash
+curl http://127.0.0.1:5000/api/resumo
+```
+*Resposta (`200 OK`, com o banco de exemplo):*
+```json
+{
+  "doacoes_concluidas": 1,
+  "itens_disponiveis": 4,
+  "itens_doados": 1,
+  "pontos_ativos": 4,
+  "total_doadores": 3,
+  "total_receptores": 3
+}
+```
+`GET /api/saude` responde `{"servico": "mochila-cheia", "status": "ok"}` sem consultar o banco: é o que o Docker e a esteira usam para saber se o contêiner subiu.
+
+> O id `9` dos exemplos é o que o banco de exemplo gera para o primeiro item novo; use o id devolvido no seu `POST`.
 
 ---
 
@@ -346,8 +444,8 @@ curl -X GET http://localhost:5000/api/resumo
 Além de sustentar o funcionamento interno do **Mochila Cheia**, a abertura e expansão dos endpoints da nossa API permitem conectar o projeto diretamente a problemas reais de pessoas, instituições e negócios locais:
 
 * **Painéis de Transparência para Secretarias de Educação e Prefeituras:** Gestores públicos podem consumir o endpoint `/api/resumo` (e futuras rotas agregadas por bairro ou categoria) para exibir em portais municipais, em tempo real, quantos estudantes foram atendidos e quais materiais escolares estão em maior falta antes do início do ano letivo.
-* **Integração com Papelarias e Comércios Locais (Pontos de Coleta):** Pequenas papelarias ou livrarias parceiras podem integrar seus sistemas de frente de caixa (PDV) ou sites institucionais à API para consultar demandas ativas e registrar o recebimento/retirada de doações no balcão, atraindo fluxo de clientes e fortalecendo ações de responsabilidade social.
-* **Automação de Campanhas em ONGs e Associações de Bairro:** Organizações comunitárias que já possuem sites próprios ou bots no WhatsApp/Telegram podem consultar a API de itens disponíveis para divulgar automaticamente listas atualizadas de materiais às famílias cadastradas, sem precisar operar duas plataformas manualmente.
+* **Integração com Papelarias e Comércios Locais (Pontos de Coleta):** Pequenas papelarias ou livrarias parceiras podem integrar seus sistemas de frente de caixa (PDV) ou sites institucionais à API: quando um cliente deixa material no balcão, o próprio sistema da loja o cadastra com `POST /api/itens` (que segue para a moderação como qualquer doação) e, se o material não estiver em condições de doação, o retira com `DELETE /api/itens/{id}` antes de alguém reservá-lo. Isso atrai fluxo de clientes e fortalece ações de responsabilidade social.
+* **Automação de Campanhas em ONGs e Associações de Bairro:** Organizações comunitárias que já possuem sites próprios ou bots no WhatsApp/Telegram podem consultar `GET /api/itens?categoria=Livros` (ou qualquer outra categoria de `GET /api/categorias`) para divulgar automaticamente listas atualizadas de materiais às famílias cadastradas, sem precisar operar duas plataformas manualmente.
 * **Aplicativos Móveis Nativos e Acessibilidade Assistiva:** Desenvolvedores externos ou projetos de extensão podem usar os endpoints REST da API para criar interfaces alternativas — como um aplicativo Android leve offline-first ou um assistente por voz — voltadas a famílias com acesso limitado à internet ou baixa familiaridade com navegadores web.
 * **Monitoramento de Metas ESG para Empresas Doadoras:** Empresas que doam excedentes de estoque ou patrocinam kits escolares podem conectar suas ferramentas de BI (*Business Intelligence*) aos endpoints estatísticos da API para auditar o impacto social gerado e compor relatórios anuais de sustentabilidade.
 

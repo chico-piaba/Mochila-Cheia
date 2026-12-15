@@ -8,6 +8,8 @@ da tabela CATEGORIA.
 Responsável: Júlio (Backend e Análise de Fluxo)
 """
 
+from typing import Optional
+
 from src.web.repositories.base_repository import BaseRepository
 
 
@@ -43,3 +45,14 @@ class CategoriaRepository(BaseRepository):
                 "SELECT id_categoria FROM CATEGORIA WHERE nome = 'Outros'"
             ).fetchone()
         return linha["id_categoria"] if linha else 1
+
+    def id_exato(self, nome: str) -> Optional[int]:
+        """
+        Id de uma categoria ativa pelo nome exato, ou None. A API usa esta
+        busca estrita (e não id_por_nome, que recai em 'Outros') para poder
+        responder 422 quando o cliente manda uma categoria inexistente.
+        """
+        linha = self._conn().execute(
+            "SELECT id_categoria FROM CATEGORIA WHERE nome = ? AND ativa = 1", (nome,)
+        ).fetchone()
+        return linha["id_categoria"] if linha else None

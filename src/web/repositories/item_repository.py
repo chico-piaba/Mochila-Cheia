@@ -182,3 +182,41 @@ class ItemRepository(BaseRepository):
             (id_item,),
         )
         conn.commit()
+
+    # ------------------------------------------------------------------
+    # Consultas e escrita usadas pela API RESTful (/api/itens)
+    # ------------------------------------------------------------------
+
+    def listar_por_status(self, status: str = "disponivel",
+                          categoria: Optional[str] = None) -> list:
+        """
+        Lista itens por status (padrão: só os visíveis no catálogo), com
+        filtro opcional pelo nome exato da categoria. Usada por GET /api/itens.
+        """
+        sql = """
+            SELECT i.id_item, i.titulo, i.descricao, i.estado_conservacao,
+                   i.status, i.localizacao, i.foto_url, i.data_cadastro,
+                   i.fk_id_doador AS doador_id,
+                   c.nome AS categoria,
+                   u.nome AS doador_nome
+            FROM ITEM i
+            JOIN CATEGORIA c ON i.fk_id_categoria = c.id_categoria
+            JOIN USUARIO u ON i.fk_id_doador = u.id_usuario
+            WHERE i.status = ?
+        """
+        parametros = [status]
+        if categoria:
+            sql += " AND c.nome = ?"
+            parametros.append(categoria)
+        sql += " ORDER BY i.data_cadastro DESC, i.id_item DESC"
+        return self._conn().execute(sql, parametros).fetchall()
+
+    def excluir(self, id_item: int) -> None:
+        """
+        Remove o item. As solicitações ligadas a ele caem junto (ON DELETE
+        CASCADE do schema) — por isso a API só permite excluir itens que ainda
+        não estão reservados nem doados.
+        """
+        conn = self._conn()
+        conn.execute("DELETE FROM ITEM WHERE id_item = ?", (id_item,))
+        conn.commit()

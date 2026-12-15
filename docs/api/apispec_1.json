@@ -2,8 +2,8 @@
     "swagger": "2.0",
     "info": {
         "title": "Mochila Cheia API",
-        "description": "Documentação das rotas da aplicação web e API JSON do sistema Mochila Cheia (Blueprints Flask).",
-        "version": "1.0.0"
+        "description": "Documentação da API RESTful (JSON) e das rotas web do sistema Mochila Cheia. As tags 'API REST' reúnem a API JSON (/api/*): monitoramento, sessão e CRUD de itens com GET, POST, PUT e DELETE. As demais tags documentam as rotas HTML do site (Blueprints Flask). Para testar rotas protegidas aqui mesmo: execute POST /api/sessao com um usuário de exemplo; o navegador guarda o cookie de sessão e as chamadas seguintes já saem autenticadas.",
+        "version": "1.1.0"
     },
     "basePath": "/",
     "schemes": [
@@ -15,13 +15,21 @@
             "type": "apiKey",
             "in": "cookie",
             "name": "session",
-            "description": "Autenticação baseada em sessão Flask (cookie de sessão). Requer login prévio em /auth/login."
+            "description": "Cookie de sessão Flask. Obtido em POST /api/sessao (JSON) ou POST /auth/login (formulário)."
         }
     },
     "tags": [
         {
-            "name": "API JSON",
-            "description": "Endpoints REST/JSON para monitoramento e estatísticas (blueprint: api)"
+            "name": "API REST - Monitoramento",
+            "description": "Health check e estatísticas (JSON)"
+        },
+        {
+            "name": "API REST - Sessão",
+            "description": "Login e logout por JSON; o cookie vale para as rotas protegidas"
+        },
+        {
+            "name": "API REST - Itens",
+            "description": "CRUD de itens doados: GET, POST, PUT e DELETE (JSON)"
         },
         {
             "name": "Autenticação",
@@ -60,7 +68,7 @@
         "/api/saude": {
             "get": {
                 "tags": [
-                    "API JSON"
+                    "API REST - Monitoramento"
                 ],
                 "summary": "Health check da aplicação",
                 "description": "Verifica se o serviço/contêiner está ativo sem acessar o banco de dados.",
@@ -80,7 +88,7 @@
         "/api/resumo": {
             "get": {
                 "tags": [
-                    "API JSON"
+                    "API REST - Monitoramento"
                 ],
                 "summary": "Resumo estatístico do sistema",
                 "description": "Retorna números gerais (doadores, receptores, itens, doações e pontos de coleta) lidos do banco.",
@@ -92,6 +100,360 @@
                         "description": "Estatísticas gerais retornadas com sucesso",
                         "schema": {
                             "$ref": "#/definitions/ResumoResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sessao": {
+            "post": {
+                "tags": [
+                    "API REST - Sessão"
+                ],
+                "summary": "Autenticar (login por JSON)",
+                "description": "Valida e-mail e senha e abre a sessão. A resposta traz o cookie 'session', usado pelas rotas protegidas. Usuários de exemplo: maria.silva@email.com (doadora), admin@mochilacheia.com (moderador); senha senha123.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [
+                    {
+                        "name": "corpo",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SessaoEntrada"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Sessão aberta",
+                        "schema": {
+                            "$ref": "#/definitions/Usuario"
+                        }
+                    },
+                    "400": {
+                        "description": "Corpo sem e-mail ou senha",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "401": {
+                        "description": "Credenciais incorretas",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "API REST - Sessão"
+                ],
+                "summary": "Encerrar sessão (logout)",
+                "description": "Apaga a sessão. Idempotente: responde 204 mesmo sem sessão aberta.",
+                "responses": {
+                    "204": {
+                        "description": "Sessão encerrada (sem corpo)"
+                    }
+                }
+            }
+        },
+        "/api/categorias": {
+            "get": {
+                "tags": [
+                    "API REST - Itens"
+                ],
+                "summary": "Listar categorias",
+                "description": "Categorias ativas — os valores aceitos no campo 'categoria' ao criar ou editar um item.",
+                "produces": [
+                    "application/json"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista de categorias",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Categoria"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/itens": {
+            "get": {
+                "tags": [
+                    "API REST - Itens"
+                ],
+                "summary": "Listar itens",
+                "description": "Itens do catálogo público, do mais recente ao mais antigo. Por padrão só os disponíveis.",
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "type": "string",
+                        "enum": [
+                            "disponivel",
+                            "reservado",
+                            "doado"
+                        ],
+                        "default": "disponivel",
+                        "required": false
+                    },
+                    {
+                        "name": "categoria",
+                        "in": "query",
+                        "type": "string",
+                        "required": false,
+                        "description": "Nome exato da categoria (ver GET /api/categorias)"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista de itens",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Item"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Status não público",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "API REST - Itens"
+                ],
+                "summary": "Publicar item",
+                "description": "Cria um item em nome do usuário logado. O item nasce com status 'pendente_moderacao' e só entra no catálogo depois de aprovado por um moderador.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "corpo",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ItemEntrada"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Item criado",
+                        "schema": {
+                            "$ref": "#/definitions/Item"
+                        },
+                        "headers": {
+                            "Location": {
+                                "type": "string",
+                                "description": "URL do novo recurso, ex.: /api/itens/12"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corpo ausente ou não-JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "401": {
+                        "description": "Sem sessão",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "422": {
+                        "description": "Campos inválidos (título, categoria ou estado)",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/itens/{id_item}": {
+            "get": {
+                "tags": [
+                    "API REST - Itens"
+                ],
+                "summary": "Obter item",
+                "description": "Um item pelo id. Itens pendentes de moderação ou recusados só aparecem para o dono e para moderadores; para os demais, 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "Id do item"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item",
+                        "schema": {
+                            "$ref": "#/definitions/Item"
+                        }
+                    },
+                    "404": {
+                        "description": "Item inexistente ou não público",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "API REST - Itens"
+                ],
+                "summary": "Atualizar item (substituição)",
+                "description": "Substitui título, descrição, categoria e estado de conservação. Só o doador que publicou. Itens reservados ou doados não podem mais ser alterados.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "Id do item"
+                    },
+                    {
+                        "name": "corpo",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ItemEntrada"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item atualizado",
+                        "schema": {
+                            "$ref": "#/definitions/Item"
+                        }
+                    },
+                    "400": {
+                        "description": "Corpo ausente ou não-JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "401": {
+                        "description": "Sem sessão",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "403": {
+                        "description": "Usuário não é o doador do item",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "404": {
+                        "description": "Item não encontrado",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "409": {
+                        "description": "Item reservado ou doado",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "422": {
+                        "description": "Campos inválidos",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "API REST - Itens"
+                ],
+                "summary": "Excluir item",
+                "description": "Remove o item. Permitido ao doador do item ou a um moderador, desde que o item não esteja reservado nem doado (há uma doação em andamento ligada a ele).",
+                "security": [
+                    {
+                        "sessionAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id_item",
+                        "in": "path",
+                        "type": "integer",
+                        "required": true,
+                        "description": "Id do item"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Item removido (sem corpo)"
+                    },
+                    "401": {
+                        "description": "Sem sessão",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "403": {
+                        "description": "Sem permissão",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "404": {
+                        "description": "Item não encontrado",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
+                        }
+                    },
+                    "409": {
+                        "description": "Item reservado ou doado",
+                        "schema": {
+                            "$ref": "#/definitions/Erro"
                         }
                     }
                 }
@@ -1192,27 +1554,198 @@
         },
         "ResumoResponse": {
             "type": "object",
-            "description": "Estatísticas agregadas do sistema retornadas por EstatisticasRepository().resumo()",
+            "description": "Estatísticas agregadas do sistema (EstatisticasRepository().resumo())",
             "properties": {
-                "doadores": {
+                "total_doadores": {
                     "type": "integer",
-                    "example": 15
+                    "example": 3
                 },
-                "receptores": {
+                "total_receptores": {
                     "type": "integer",
-                    "example": 30
+                    "example": 3
                 },
-                "itens": {
+                "itens_disponiveis": {
                     "type": "integer",
-                    "example": 42
+                    "example": 4
                 },
-                "doacoes": {
+                "itens_doados": {
                     "type": "integer",
-                    "example": 18
+                    "example": 1
                 },
-                "pontos": {
+                "doacoes_concluidas": {
                     "type": "integer",
-                    "example": 5
+                    "example": 1
+                },
+                "pontos_ativos": {
+                    "type": "integer",
+                    "example": 4
+                }
+            }
+        },
+        "Erro": {
+            "type": "object",
+            "properties": {
+                "erro": {
+                    "type": "string",
+                    "example": "Item não encontrado."
+                }
+            },
+            "required": [
+                "erro"
+            ]
+        },
+        "SessaoEntrada": {
+            "type": "object",
+            "required": [
+                "email",
+                "senha"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "maria.silva@email.com"
+                },
+                "senha": {
+                    "type": "string",
+                    "format": "password",
+                    "example": "senha123"
+                }
+            }
+        },
+        "Usuario": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "nome": {
+                    "type": "string",
+                    "example": "Maria Silva Santos"
+                },
+                "tipo": {
+                    "type": "string",
+                    "enum": [
+                        "doador",
+                        "receptor",
+                        "moderador"
+                    ],
+                    "example": "doador"
+                }
+            }
+        },
+        "Categoria": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "nome": {
+                    "type": "string",
+                    "example": "Estojos"
+                },
+                "descricao": {
+                    "type": "string",
+                    "example": "Estojos para guardar material de escrita"
+                }
+            }
+        },
+        "ItemEntrada": {
+            "type": "object",
+            "required": [
+                "titulo",
+                "categoria",
+                "estado_conservacao"
+            ],
+            "properties": {
+                "titulo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100,
+                    "example": "Estojo Duplo Vermelho"
+                },
+                "descricao": {
+                    "type": "string",
+                    "example": "Estojo com dois zíperes, sem rasgos."
+                },
+                "categoria": {
+                    "type": "string",
+                    "example": "Estojos",
+                    "description": "Nome exato de uma categoria ativa"
+                },
+                "estado_conservacao": {
+                    "type": "string",
+                    "enum": [
+                        "novo",
+                        "pouco_usado",
+                        "usado",
+                        "necessita_reparo"
+                    ],
+                    "example": "pouco_usado"
+                }
+            }
+        },
+        "Item": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "titulo": {
+                    "type": "string",
+                    "example": "Estojo Duplo Vermelho"
+                },
+                "descricao": {
+                    "type": "string",
+                    "example": "Estojo com dois zíperes, sem rasgos."
+                },
+                "categoria": {
+                    "type": "string",
+                    "example": "Estojos"
+                },
+                "estado_conservacao": {
+                    "type": "string",
+                    "example": "pouco_usado"
+                },
+                "estado_rotulo": {
+                    "type": "string",
+                    "example": "Seminovo"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "pendente_moderacao",
+                        "disponivel",
+                        "reservado",
+                        "doado",
+                        "recusado",
+                        "inativo"
+                    ],
+                    "example": "pendente_moderacao"
+                },
+                "localizacao": {
+                    "type": "string",
+                    "example": "Fortaleza, CE - Aldeota"
+                },
+                "foto_url": {
+                    "type": "string",
+                    "example": "/static/img/seed/mochila_azul.svg"
+                },
+                "doador": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "integer",
+                            "example": 1
+                        },
+                        "nome": {
+                            "type": "string",
+                            "example": "Maria Silva Santos"
+                        }
+                    }
                 }
             }
         }

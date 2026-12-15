@@ -19,9 +19,11 @@ Arquitetura (MVC em camadas):
 Responsável: Rodrigo (Gestão, Comunicação e Arquitetura)
 """
 
+import json
+from pathlib import Path
+
 from flask import Flask
 from flasgger import Swagger
-import json
 
 from src.web.config import config_por_nome
 
@@ -39,9 +41,12 @@ def create_app(ambiente: str = "default") -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(config_por_nome.get(ambiente, config_por_nome["default"]))
+    app.json.ensure_ascii = False  # JSON da API com acentos legíveis ("ótimo", não "\u00f3timo")
 
-    SPEC_PATH = "docs/api/apispec_1.json"
-    with open(SPEC_PATH, "r", encoding="utf-8") as file:
+    # Contrato OpenAPI servido em /apidocs. Caminho relativo à raiz do projeto
+    # (e não ao diretório atual), para o app subir de qualquer pasta.
+    spec_path = Path(__file__).resolve().parents[2] / "docs" / "api" / "apispec_1.json"
+    with open(spec_path, "r", encoding="utf-8") as file:
         swagger_template = json.load(file)
     Swagger(app, template=swagger_template)
 
