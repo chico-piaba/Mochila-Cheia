@@ -25,3 +25,6 @@ enum34>=1.1.10; python_version < "3.4"
 
 # Servidor WSGI de produção (usado pelo Dockerfile)
 gunicorn>=22.0.0
+
+# Lib para documentação das apis e seus metodos
+flasgger
