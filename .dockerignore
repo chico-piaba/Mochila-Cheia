@@ -10,6 +10,8 @@ __pycache__
 .DS_Store
 notcommit
 docs
+# ...menos o contrato OpenAPI: create_app() o lê ao subir, para servir o /apidocs
+!docs/api/apispec_1.json
 tests
 *.zip
 database/*.db
