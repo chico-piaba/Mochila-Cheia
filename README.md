@@ -279,7 +279,6 @@ Com a aplicação em execução, toda a especificação OpenAPI pode ser visuali
 > 📸 **Captura de Tela da Documentação Swagger (`/apidocs`):**
 >
 > ![Documentação Swagger UI - /apidocs](docs/evidencias/swagger-apidocs.png)
-> *(Espaço reservado: salve a captura de tela da rota `/apidocs` em `docs/evidencias/swagger-apidocs.png` para exibi-la aqui).*
 
 ### 1. Funcionamento e Cobertura das Rotas Principais
 
