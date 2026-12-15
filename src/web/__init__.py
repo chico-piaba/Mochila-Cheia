@@ -39,8 +39,8 @@ def create_app(ambiente: str = "default") -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(config_por_nome.get(ambiente, config_por_nome["default"]))
-    
-    SPEC_PATH = "apidocs/apispec_1.json"
+
+    SPEC_PATH = "docs/api/apispec_1.json"
     with open(SPEC_PATH, "r", encoding="utf-8") as file:
         swagger_template = json.load(file)
     Swagger(app, template=swagger_template)
